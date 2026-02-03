@@ -1,0 +1,28 @@
+{
+    "id": "78CEC584",
+    "path": null,
+    "project_path": null,
+    "type": "object_explorer",
+    "hash": "0",
+    "contents": "",
+    "dirty": false,
+    "created": 1767552373644.0,
+    "source_on_save": false,
+    "relative_order": 4,
+    "properties": {
+        "id": "55485adac080449ca0eb6d1440ffbcd3",
+        "name": "json_data",
+        "title": "json_data",
+        "language": "R",
+        "source_window_id": "",
+        "Source": "Source"
+    },
+    "folds": "",
+    "lastKnownWriteTime": 0,
+    "encoding": "",
+    "collab_server": "",
+    "source_window": "",
+    "last_content_update": 1767552373644,
+    "read_only": false,
+    "read_only_alternatives": []
+}

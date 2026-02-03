@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(quarto --version:*)",
+      "WebSearch",
+      "Bash(chmod:*)",
+      "Bash(ls:*)",
+      "Bash(test:*)"
+    ]
+  },
+  "outputStyle": "default"
+}

@@ -1,0 +1,67 @@
+#!/usr/bin/env Rscript
+# This script creates a test Google Sheet with sample data
+# Run this to quickly set up a test sheet for development
+
+library(googlesheets4)
+library(dplyr)
+
+cat("═══════════════════════════════════════════════════════════\n")
+cat("  Create Test Google Sheet\n")
+cat("═══════════════════════════════════════════════════════════\n\n")
+
+# Authenticate
+cat("🔐 Authenticating with Google...\n")
+gs4_auth()
+
+cat("📝 Creating new Google Sheet...\n\n")
+
+# Create a new sheet
+ss <- gs4_create(
+  name = "Marketing Performance - Test Data",
+  sheets = list(
+    "Client Info" = data.frame(
+      client_name = "Test Company AG",
+      report_period = "Januar 2026",
+      prev_month_clicks = 2800,
+      roi = 3.2
+    ),
+
+    "Daily Stats" = data.frame(
+      date = seq.Date(from = as.Date("2026-01-01"), to = as.Date("2026-01-10"), by = "day"),
+      clicks = c(95, 110, 88, 125, 140, 98, 105, 130, 115, 120),
+      cost = c(120.00, 145.50, 110.00, 165.00, 185.50, 125.00, 135.00, 172.00, 152.50, 158.00)
+    ),
+
+    "Channel Performance" = data.frame(
+      channel = c("Google Ads", "Meta (FB/Insta)", "LinkedIn"),
+      spend = c(2200, 1000, 700),
+      revenue = c(7000, 1200, 500)
+    ),
+
+    "Funnel Data" = data.frame(
+      stage = c("1. Impressions", "2. Clicks", "3. Leads", "4. Sales"),
+      count = c(120000, 2900, 135, 38)
+    )
+  )
+)
+
+cat("✅ Google Sheet created successfully!\n\n")
+cat("📋 Sheet details:\n")
+cat(paste0("   Name: Marketing Performance - Test Data\n"))
+cat(paste0("   URL:  ", ss, "\n\n"))
+
+cat("🔓 Making sheet publicly accessible...\n")
+# Make it public
+gs4_share(ss, role = "reader", type = "anyone")
+
+cat("✅ Sheet is now public (anyone with link can view)\n\n")
+
+cat("═══════════════════════════════════════════════════════════\n")
+cat("  Next Step:\n")
+cat("═══════════════════════════════════════════════════════════\n\n")
+
+cat("Run this command to generate a report:\n\n")
+cat(paste0('Rscript generate_report.R "', ss, '"\n\n'))
+
+cat("Or copy this URL to share with others:\n")
+cat(paste0(ss, "\n\n"))

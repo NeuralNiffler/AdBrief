@@ -1,0 +1,234 @@
+---
+title: "marketing-performance"
+editor: "visual"
+params:
+  mode: "test"             # "test" for dummy data, "prod" for real data
+  format: "json"           # "json" or "xlsx" (for both test and prod modes)
+  raw_data: NULL           # Data structure (only used in prod mode, set by generate_report.R)
+---
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+
+library(ggplot2)
+library(dplyr)
+library(jsonlite)
+library(tidyr)
+library(gt)
+library(here)
+
+# Load data based on mode and format
+if (params$mode == "prod") {
+  # Production mode: Use data passed as parameter
+  if (is.null(params$raw_data)) {
+    stop("Production mode requires raw_data parameter!")
+  }
+  data <- params$raw_data
+} else if (params$mode == "test") {
+  # Test mode: Load dummy data based on format
+  if (params$format == "xlsx") {
+    # Load from Excel dummy file
+    library(openxlsx)
+    source("read_excel.R")
+    data <- read_marketing_data_excel(here("data", "test", "dummy_data.xlsx"))
+  } else {
+    # Load from JSON dummy file (default)
+    data <- fromJSON(here("data", "test", "dummy_data.json"), simplifyVector = FALSE)
+  }
+} else {
+  stop("Invalid mode! Use 'test' or 'prod'")
+}
+
+```
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+#| fig-width: 8
+#| fig-height: 4
+
+stats <- data$daily_stats
+
+stats$date <- as.Date(stats$date)
+
+ggplot(stats, aes(x = date, y = clicks)) +
+  # Ein schöner Verlauf im Hintergrund (Area Chart)
+  geom_area(fill = "#3498db", alpha = 0.2) +
+  
+  geom_line(color = "#2980b9", linewidth = 1.2) +
+  geom_point(color = "#2980b9", size = 2) +
+  geom_text(aes(label = clicks), vjust = -0.75) +
+  coord_cartesian(clip = "off") +
+  
+  geom_smooth(method = "loess", se = FALSE, color = "#95a5a6", linetype = "dashed", linewidth = 0.8) +
+  
+  theme_minimal(base_size = 14) + 
+  theme(
+    panel.grid.minor = element_blank(), 
+    plot.title = element_text(face = "bold", color = "#2c3e50"),
+    axis.title = element_text(color = "#7f8c8d")
+  ) +
+  
+  labs(
+    title = paste("Klick-Entwicklung für", data$client_name),
+    subtitle = "Tägliche Klicks vs. Trendlinie (gestrichelt)",
+    x = "Datum",
+    y = "Anzahl Klicks"
+  )
+
+```
+
+```{r}
+#| echo: false
+#| fig-width: 8
+#| fig-height: 4
+
+
+channels <- data$channel_performance
+
+# Daten transformieren: ggplot mag "Long Format". 
+# Wir machen aus 2 Spalten (Spend, Revenue) eine Spalte "Type" und eine "Value".
+channels_long <- channels %>%
+  pivot_longer(cols = c("spend", "revenue"), names_to = "type", values_to = "value")
+
+# Plotten
+ggplot(channels_long, aes(x = channel, y = value, fill = type)) +
+  geom_col(position = "dodge") + # "Dodge" stellt Balken nebeneinander
+  scale_fill_manual(values = c("revenue" = "#27ae60", "spend" = "#c0392b"), 
+                    labels = c("Umsatz", "Kosten")) +
+  geom_text(aes(label = value),
+            position = position_dodge(width = 0.9), 
+            vjust = 1.8,                            
+            color = "white",                         
+            fontface = "bold") +
+  theme_minimal() +
+  labs(title = "Kanal-Effizienz: Kosten vs. Umsatz", x = "", y = "CHF", fill = "")
+```
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+
+library(gt)
+library(dplyr)
+
+# 1. Daten (gleich wie vorher)
+stats <- data$funnel_data
+spend <- data$summary$total_spend
+
+imps  <- stats$count[stats$stage == "1. Impressions"]
+clicks <- stats$count[stats$stage == "2. Clicks"]
+leads <- stats$count[stats$stage == "3. Leads"]
+sales <- stats$count[stats$stage == "4. Sales"]
+
+# 2. DataFrame mit "Stub"-Logik für Einrückung
+metrics_df <- data.frame(
+  # Wir nutzen Leerzeichen für eine visuelle Treppe im Namen
+  Stage_Label = c("1. Impressions (Sichtbarkeit)", "↳ 2. Clicks (Besucher)", "↳ 3. Leads (Interessenten)", "↳ 4. Sales (Käufer)"),
+  
+  Count = c(imps, clicks, leads, sales),
+  
+  # Kostenberechnung (Total Spend / Anzahl der jeweiligen Stufe)
+  Cost_Per_Unit = c(
+    round((spend/imps)*1000, 2), # CPM
+    round(spend/clicks, 2),      # CPC
+    round(spend/leads, 2),       # CPL
+    round(spend/sales, 2)        # CAC (Das ist der "echte" Preis)
+  ),
+  
+  Description = c(
+    "Kosten pro 1000 Einblendungen",
+    "Preis für einen Besucher",
+    "Preis für eine Anfrage",
+    "Endpreis pro gewonnenen Kunden" # Klare Sprache!
+  )
+)
+
+# 3. Die Tabelle bauen
+metrics_df %>%
+  gt() %>%
+  
+  cols_label(
+    Stage_Label = md("**Funnel-Stufe**"),
+    Count = md("**Anzahl**"),
+    Cost_Per_Unit = md("**Kosten (Ø)**"),
+    Description = md("**Erklärung**")
+  ) %>%
+  
+  # Zahlen formatieren
+  fmt_number(columns = c(Count), decimals = 0, use_seps = TRUE, sep_mark = "'") %>%
+  fmt_number(
+    columns = c(Cost_Per_Unit),
+    decimals = 2,
+    pattern = "CHF {x}", # {x} ist der Platzhalter für die Zahl
+    sep_mark = "'",      # Tausender-Trennzeichen als Hochkomma (Schweizer Standard)
+    dec_mark = "."       # Dezimalpunkt
+  ) %>%
+  
+  # DESIGN: Die "Sales" Zeile (Das Ergebnis) hervorheben
+  tab_style(
+    style = list(
+      cell_fill(color = "#d5f5e3"), # Helles Grün
+      cell_text(weight = "bold", color = "#196f3d")
+    ),
+    locations = cells_body(rows = 4) # 4. Zeile ist Sales
+  ) %>%
+  
+  # Titel
+  tab_header(
+    title = md("**Wie teuer ist ein Ergebnis?**"),
+    subtitle = "Effektivkosten pro Stufe (Total Budget geteilt durch Ergebnisse)"
+  ) %>%
+  
+  # WICHTIG: Fussnote zur Klärung deiner Frage
+  tab_source_note(
+    source_note = md("*Hinweis: Die Kosten sind **nicht** zu addieren. Der Preis pro Käufer (Sales) beinhaltet bereits alle vorherigen Marketingausgaben.*")
+  )
+```
+
+```{r}
+#| echo: false
+
+# 1. Daten extrahieren
+curr_clicks <- data$summary$total_clicks
+prev_clicks <- data$summary$prev_month_clicks
+
+# 2. Berechnung der Veränderung
+growth <- round(((curr_clicks - prev_clicks) / prev_clicks) * 100, 1)
+
+# 3. Logik für den Text (Der "AI"-Teil)
+traffic_color <- if (growth > 0) "green" else "red"
+traffic_text <- if (growth > 0) {
+  paste0("Fantastisch! Wir konnten den Traffic um ", growth, "% steigern.")
+} else {
+  paste0("Achtung: Der Traffic ist um ", abs(growth), "% gesunken. Handlungsbedarf!")
+}
+
+traffic_output <- paste0("<span style='color:", traffic_color, "; font-weight:bold;'>", traffic_text, "</span>")
+
+# 4. Effizienz-Check (CPC)
+total_spend <- data$summary$total_spend
+cpc <- round(total_spend / curr_clicks, 2)
+
+cpc_color <- if (cpc < 1.50) "green" else "red"
+cpc_feedback <- ifelse(cpc < 1.50, 
+                       "Die Klickpreise sind sehr günstig.", 
+                       "Die Klickkosten sind hoch – wir sollten die Keywords prüfen.")
+
+# Finaler String für CPC
+cpc_output <- paste0("<span style='color:", cpc_color, "; font-weight:bold;'>", cpc_feedback, "</span>")
+
+```
+
+
+
+
+### Management Summary
+
+In diesem Monat verzeichneten wir insgesamt **`r curr_clicks`** Klicks. Die durchschnittlichen **Kosten pro Klick (CPC)** lagen bei **`r cpc` CHF**. **`r cpc_output`**
+
+**Fazit zur Traffic-Entwicklung:** `r traffic_output`

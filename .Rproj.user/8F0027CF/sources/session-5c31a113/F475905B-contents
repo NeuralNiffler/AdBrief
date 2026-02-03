@@ -1,0 +1,260 @@
+# Setup Guide - Marketing Performance Reports
+
+This guide will help you set up automated report generation from Google Sheets.
+
+## Prerequisites
+
+-   **R** (version 4.0 or higher) - [Download here](https://www.r-project.org/)
+-   **Quarto** (already installed: v1.8.26) - [Download here](https://quarto.org/docs/get-started/) if you need to update
+-   **Google Account** - For creating Google Sheets with client data
+
+## Quick Start (5 minutes)
+
+### Step 1: Install R Packages
+
+Run the setup script to install all required packages:
+
+``` bash
+Rscript setup.R
+```
+
+This will install: - `ggplot2`, `dplyr`, `tidyr` - Data manipulation and visualization - `gt` - Professional tables - `googlesheets4` - Google Sheets integration - `quarto` - Report rendering - `jsonlite` - JSON handling
+
+### Step 2: Create a Google Sheet
+
+1.  **Create a new Google Sheet** with 4 tabs:
+
+    -   `Client Info`
+    -   `Daily Stats`
+    -   `Channel Performance`
+    -   `Funnel Data`
+
+2.  **Fill in your data** following the structure in `GOOGLE_SHEETS_TEMPLATE.md`
+
+3.  **Share the sheet:**
+
+    -   Click "Share" → "Anyone with the link"
+    -   Set to "Viewer"
+    -   Copy the URL
+
+### Step 3: Generate Your First Report
+
+``` bash
+Rscript generate_report.R "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID"
+```
+
+The report will be saved as `marketing-performance.html`. Open it in your browser!
+
+## Google Sheets Authentication
+
+### Option A: Public Sheets (Easiest)
+
+Make your Google Sheet public (anyone with link can view). No authentication needed!
+
+**Pros:** Simple, no setup **Cons:** Data is publicly accessible (use for test data only)
+
+### Option B: Private Sheets (Recommended for Production)
+
+For private sheets, Google will prompt you to authenticate the first time:
+
+1.  Run the script
+2.  A browser window will open
+3.  Sign in to your Google account
+4.  Grant access to read your sheets
+5.  Credentials will be cached for future use
+
+**First run:**
+
+```         
+📊 Reading data from Google Sheets...
+ℹ️  Public access failed, trying authenticated access...
+
+The googlesheets4 package is requesting access to your Google account...
+```
+
+**Subsequent runs:** No authentication needed (credentials cached)
+
+## Customizing Output
+
+### Custom Output Filename
+
+Generate a report with a specific filename:
+
+``` bash
+Rscript generate_report.R "SHEET_URL" "client_name_dec2025.html"
+```
+
+### Test with Dummy Data
+
+To test the report without Google Sheets:
+
+``` bash
+quarto render marketing-performance.qmd
+```
+
+This uses the included `dummy_data.json` for testing.
+
+## Directory Structure
+
+After setup, your project will look like this:
+
+```         
+marketing-performance/
+├── marketing-performance.qmd       # Main report template
+├── generate_report.R               # Main automation script
+├── read_gsheet.R                   # Google Sheets integration
+├── setup.R                         # Package installation script
+├── GOOGLE_SHEETS_TEMPLATE.md       # Sheet structure documentation
+├── SETUP_GUIDE.md                  # This file
+├── CLAUDE.md                       # AI assistant guidance
+├── dummy_data.json                 # Test data
+├── _quarto.yml                     # Quarto configuration
+└── marketing-performance.html      # Generated report (after first run)
+```
+
+## Workflow for Multiple Clients
+
+### Scenario: Generate reports for 5 clients
+
+1.  Each client fills in their Google Sheet (you can create a template they copy)
+2.  Store the sheet URLs in a simple text file or CSV
+3.  Run the script for each client:
+
+``` bash
+# Client 1
+Rscript generate_report.R "CLIENT1_SHEET_URL" "report_client1_dec2025.html"
+
+# Client 2
+Rscript generate_report.R "CLIENT2_SHEET_URL" "report_client2_dec2025.html"
+
+# etc...
+```
+
+### Automation Script (Optional)
+
+Create a bash script `generate_all_reports.sh`:
+
+``` bash
+#!/bin/bash
+
+# List of clients (sheet_url, output_name)
+clients=(
+  "https://docs.google.com/spreadsheets/d/ABC123|client1_report.html"
+  "https://docs.google.com/spreadsheets/d/DEF456|client2_report.html"
+  "https://docs.google.com/spreadsheets/d/GHI789|client3_report.html"
+)
+
+for client in "${clients[@]}"; do
+  IFS='|' read -r sheet_url output_name <<< "$client"
+  echo "Generating report for: $output_name"
+  Rscript generate_report.R "$sheet_url" "$output_name"
+  echo "---"
+done
+
+echo "All reports generated!"
+```
+
+Then run: `bash generate_all_reports.sh`
+
+## Troubleshooting
+
+### Error: "Package 'xyz' not found"
+
+Run the setup script again:
+
+``` bash
+Rscript setup.R
+```
+
+### Error: "Can't find sheet 'Client Info'"
+
+-   Check that your Google Sheet has tabs named exactly: `Client Info`, `Daily Stats`, `Channel Performance`, `Funnel Data`
+-   Tab names are case-sensitive!
+
+### Error: "Permission denied" or "Can't access sheet"
+
+-   Make sure the sheet is shared (public or with your Google account)
+-   Try making it public first to test
+-   If using private sheets, authenticate when prompted
+
+### Error: "Invalid date format"
+
+-   Dates must be in YYYY-MM-DD format in the "Daily Stats" sheet
+-   Use Google Sheets' date format (Format → Number → Date)
+
+### Report looks wrong / Missing data
+
+-   Verify column names match exactly (see `GOOGLE_SHEETS_TEMPLATE.md`)
+-   Check for empty rows in the middle of your data
+-   Ensure numbers don't contain currency symbols or text
+
+### "Quarto not found"
+
+Make sure Quarto is installed and in your PATH:
+
+``` bash
+quarto --version
+```
+
+If not installed, download from <https://quarto.org/docs/get-started/>
+
+## Next Steps
+
+### Phase 2: Web Interface (Coming Soon)
+
+-   Upload CSV/Excel files through a web form
+-   No Google Sheets needed
+-   More user-friendly for non-technical clients
+
+### Phase 3: API Integration (Future)
+
+-   Direct connection to Google Ads, Meta Ads, LinkedIn APIs
+-   Zero manual data entry
+-   Automated scheduled reports
+
+## Getting Help
+
+-   Check `GOOGLE_SHEETS_TEMPLATE.md` for data structure details
+-   Review `CLAUDE.md` for codebase architecture
+-   Open an issue on GitHub (if applicable)
+
+## Example: Complete First Run
+
+``` bash
+# 1. Install packages
+$ Rscript setup.R
+📦 Checking and installing required packages...
+   ✓ ggplot2 already installed
+   ✓ dplyr already installed
+   ...
+✅ All packages installed!
+
+# 2. Generate report (with public sheet)
+$ Rscript generate_report.R "https://docs.google.com/spreadsheets/d/ABC123..."
+═══════════════════════════════════════════════════════════
+  Marketing Performance Report Generator
+═══════════════════════════════════════════════════════════
+
+📊 Reading data from Google Sheets...
+   URL: https://docs.google.com/spreadsheets/d/ABC123...
+
+✅ Data loaded successfully!
+   Client: Startup Hero AG
+   Period: Dezember 2025
+   Total Clicks: 3420
+   Total Spend: CHF 4500.5
+
+📝 Rendering Quarto report...
+
+✅ Report generated successfully!
+   Output: marketing-performance.html
+
+═══════════════════════════════════════════════════════════
+  Done! 🎉
+═══════════════════════════════════════════════════════════
+
+# 3. Open the report
+$ open marketing-performance.html
+```
+
+That's it! You now have an automated marketing report system. 🚀
